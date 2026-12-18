@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 /**
  * Converts an OKLCH color string into sRGB [r, g, b] (0..255).
@@ -279,6 +280,111 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        injectRegister: 'script-defer',
+        includeAssets: [
+          'favicon.ico',
+          'favicon.svg',
+          'favicon-32.png',
+          'favicon-64.png',
+          'apple-touch-icon.png',
+          'icon-192.png',
+          'icon-512.png',
+          'icon-maskable-512.png',
+        ],
+        manifest: {
+          id: './',
+          name: 'KKPhim TV — Rạp Phim Máy Chiếu & Smart TV',
+          short_name: 'KKPhim TV',
+          description:
+            'Ứng dụng xem phim tối ưu cho máy chiếu, Smart TV, điện thoại và máy tính với bộ nhớ đệm đa tầng và điều khiển từ xa D-Pad.',
+          start_url: './',
+          scope: './',
+          display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
+          orientation: 'any',
+          theme_color: '#08090C',
+          background_color: '#08090C',
+          lang: 'vi',
+          categories: ['entertainment', 'video'],
+          icons: [
+            {
+              src: './icon-192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: './icon-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: './icon-maskable-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+          ],
+        },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['**/src/assets/**'],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+          navigateFallback: 'index.html',
+          navigateFallbackDenylist: [/\.(?:m3u8|ts|m4s|mp4|webm|mkv)$/i],
+          runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'google-fonts-stylesheets',
+                expiration: {
+                  maxEntries: 10,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'google-fonts-webfonts',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/phimimg\.com\/.*\.(?:jpg|jpeg|png|webp)(?:\?.*)?$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'movie-posters-cache',
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
+        },
+        devOptions: {
+          enabled: true,
+          type: 'classic',
+        },
+      }),
       projectorCompatPlugin(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve

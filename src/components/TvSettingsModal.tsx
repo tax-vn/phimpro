@@ -1,13 +1,17 @@
-import { Database, HardDrive, Keyboard, Monitor, RefreshCw, Trash2, X } from 'lucide-react';
+import { Database, Download, HardDrive, Keyboard, Monitor, RefreshCw, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiCache } from '../services/cache';
 import { BUFFER_PROFILES } from '../services/storage';
 import { BufferProfileId, CacheStats, MaxResolutionId, TVSettings } from '../types/movie';
+import { PWAInstallButton, PWAInstallState } from './PWAInstallButton';
 
 interface TvSettingsModalProps {
   settings: TVSettings;
+  pwa: PWAInstallState;
   onUpdateSettings: (patch: Partial<TVSettings>) => void;
   onCacheCleared: () => void;
+  onOpenInstallGuide: () => void;
+  onToast?: (text: string, tone?: 'neutral' | 'success' | 'warning') => void;
   onClose: () => void;
 }
 
@@ -42,8 +46,11 @@ const RESOLUTION_OPTIONS: Array<{
 
 export function TvSettingsModal({
   settings,
+  pwa,
   onUpdateSettings,
   onCacheCleared,
+  onOpenInstallGuide,
+  onToast,
   onClose,
 }: TvSettingsModalProps) {
   const [stats, setStats] = useState<CacheStats | null>(null);
@@ -307,6 +314,22 @@ export function TvSettingsModal({
                 </button>
               </div>
             </div>
+          </section>
+
+          {/* Section 3B: Web App (PWA) Installation & Offline Status */}
+          <section className="border-t border-[#232735] pt-6">
+            <div className="mb-3 flex items-center">
+              <Download className="mr-2 h-4 w-4 text-[#FACC15]" />
+              <h3 className="font-[var(--font-display)] text-base font-semibold text-[#F4F5F7]">
+                Tải & Cài đặt Ứng dụng Web (PWA)
+              </h3>
+            </div>
+            <PWAInstallButton
+              variant="settings"
+              pwa={pwa}
+              onOpenGuide={onOpenInstallGuide}
+              onToast={onToast}
+            />
           </section>
 
           {/* Section 4: TV Remote Shortcut Reference */}

@@ -13,8 +13,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FilterPickerModal } from './components/FilterPickerModal';
 import { MovieCard } from './components/MovieCard';
 import { MovieDetailModal } from './components/MovieDetailModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton, PWAInstallGuideModal } from './components/PWAInstallButton';
 import { SearchModal } from './components/SearchModal';
 import { TvSettingsModal } from './components/TvSettingsModal';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import { useSpatialNavigation } from './hooks/useSpatialNavigation';
 import {
   DEFAULT_IMG_CDN,
@@ -87,9 +90,11 @@ export default function App() {
   const [activeMovieSlug, setActiveMovieSlug] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
   const [activePicker, setActivePicker] = useState<PickerKind>(null);
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const pwa = usePWAInstall();
 
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const gridContainerRef = useRef<HTMLDivElement>(null);
@@ -222,6 +227,11 @@ export default function App() {
   }, [restoreFocus]);
 
   const handleCloseTopModal = useCallback((): boolean => {
+    if (installGuideOpen) {
+      setInstallGuideOpen(false);
+      if (!settingsOpen) restoreFocus();
+      return true;
+    }
     if (activePicker) {
       setActivePicker(null);
       restoreFocus();
@@ -258,6 +268,7 @@ export default function App() {
     activePicker,
     confirmClearHistory,
     handleCloseDetail,
+    installGuideOpen,
     mode,
     restoreFocus,
     searchOpen,
@@ -483,15 +494,23 @@ export default function App() {
             })}
           </nav>
 
-          <button
-            type="button"
-            data-tv-focus="true"
-            onClick={() => openModalWithFocusMemory(() => setSearchOpen(true))}
-            className="ml-6 flex h-10 items-center rounded-lg bg-[#E50914] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap shrink-0"
-          >
-            <Search className="mr-2 h-4 w-4" />
-            <span>Tìm phim</span>
-          </button>
+          <div className="ml-4 flex items-center shrink-0">
+            <PWAInstallButton
+              variant="header"
+              pwa={pwa}
+              onOpenGuide={() => openModalWithFocusMemory(() => setInstallGuideOpen(true))}
+              onToast={showToast}
+            />
+            <button
+              type="button"
+              data-tv-focus="true"
+              onClick={() => openModalWithFocusMemory(() => setSearchOpen(true))}
+              className="flex h-10 items-center rounded-lg bg-[#E50914] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap shrink-0"
+            >
+              <Search className="mr-2 h-4 w-4" />
+              <span>Tìm phim</span>
+            </button>
+          </div>
         </div>
 
         {/* Mobile / Narrow TV Category Row */}
@@ -913,14 +932,28 @@ export default function App() {
       {settingsOpen && (
         <TvSettingsModal
           settings={settings}
+          pwa={pwa}
           onUpdateSettings={handleUpdateSettings}
           onCacheCleared={() => {
             showToast('Đã xóa bộ nhớ đệm API. Đang tải dữ liệu mới...', 'success');
             setReloadNonce((n) => n + 1);
           }}
+          onOpenInstallGuide={() => setInstallGuideOpen(true)}
+          onToast={showToast}
           onClose={() => {
             setSettingsOpen(false);
             restoreFocus();
+          }}
+        />
+      )}
+
+      {installGuideOpen && (
+        <PWAInstallGuideModal
+          pwa={pwa}
+          onToast={showToast}
+          onClose={() => {
+            setInstallGuideOpen(false);
+            if (!settingsOpen) restoreFocus();
           }}
         />
       )}
@@ -961,6 +994,8 @@ export default function App() {
           ))}
         </div>
       )}
+      {/* Non-intrusive Offline Status Indicator */}
+      <OfflineIndicator raised={settings.showRemoteHints && !isCinemaTheater} />
     </div>
   );
 }

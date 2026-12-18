@@ -10,12 +10,15 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#08090C" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="KKPhim TV" />
     <link rel="icon" href="./favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="icon" type="image/png" sizes="64x64" href="./favicon-64.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-    <link rel="manifest" href="./site.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -126,6 +129,24 @@
             showBootError('Quá thời gian khởi chạy ứng dụng (có thể trình duyệt chưa tải xong JS hoặc bộ nhớ đệm cũ).');
           }
         }, 9000);
+
+        // Capture PWA install prompt early before React mounts so 1-click install is never missed
+        window.__KK_DEFERRED_PROMPT__ = null;
+        window.__KK_PWA_INSTALLED__ = false;
+        window.addEventListener('beforeinstallprompt', function (e) {
+          e.preventDefault();
+          window.__KK_DEFERRED_PROMPT__ = e;
+          try {
+            window.dispatchEvent(new CustomEvent('kk-pwa-installable'));
+          } catch (_err) {}
+        });
+        window.addEventListener('appinstalled', function () {
+          window.__KK_DEFERRED_PROMPT__ = null;
+          window.__KK_PWA_INSTALLED__ = true;
+          try {
+            window.dispatchEvent(new CustomEvent('kk-pwa-installed'));
+          } catch (_err) {}
+        });
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
