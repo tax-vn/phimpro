@@ -13,7 +13,7 @@ KKPhim TV is a public movie-browsing web app for Android projectors, Smart TVs, 
 7. Every write enforces strict allowlists via `keys().hasAll(...) && keys().hasOnly(...)` on `create` and `affectedKeys().hasOnly(...)` on `update` to reject shadow fields.
 8. Every `updatedAt` timestamp must equal `request.time`.
 9. Every string field enforces explicit `.size()` bounds to prevent resource exhaustion.
-10. `allow list` on `/movie_stats` strictly enforces `resource.data.views is int && resource.data.views >= 1 && request.query.limit != null && request.query.limit <= 20`.
+10. `allow list` on `/movie_stats` strictly enforces `resource.data.views >= 1 && request.query.limit <= 20` (integer type is enforced on `create` and `update`).
 11. `allow delete` is denied (`false`) across all collections.
 12. All unspecified paths (including `/test/connection`) fall into default-deny `allow read, write: if false`.
 

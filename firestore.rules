@@ -151,9 +151,7 @@ service cloud.firestore {
     // Metadata (slug, name, year, posterUrl) is locked immutable after creation to prevent defacement.
     match /movie_stats/{slug} {
       allow get: if isValidId(slug);
-      allow list: if resource.data.views is int
-        && resource.data.views >= 1
-        && request.query.limit != null
+      allow list: if resource.data.views >= 1
         && request.query.limit <= 20;
 
       allow create: if isValidId(slug)
