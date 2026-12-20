@@ -24,7 +24,7 @@ const FESTIVE_OPTIONS: Array<{
   {
     id: 'auto',
     label: 'Tự động theo lịch',
-    desc: 'Bật Noel (10–26/12) và Năm mới 2027 (27/12–15/01).',
+    desc: 'Bật Noel (10–31/12) và Năm mới 2027 (01/01–31/01/2027).',
   },
   {
     id: 'noel',

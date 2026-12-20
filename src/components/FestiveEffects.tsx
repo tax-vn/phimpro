@@ -6,8 +6,8 @@ export type ActiveFestiveTheme = 'noel' | 'newyear2027' | 'off';
 
 /**
  * Resolves the effective seasonal theme based on user preference and current calendar date.
- * - Dec 10 – Dec 26: Noel (Christmas)
- * - Dec 27 – Jan 15: New Year 2027
+ * - Dec 10 – Dec 31: Noel (Christmas)
+ * - Jan 01 – Jan 31 (2027): New Year 2027
  */
 export function resolveActiveFestiveTheme(mode: FestiveThemeMode): ActiveFestiveTheme {
   if (mode === 'off') return 'off';
@@ -18,8 +18,8 @@ export function resolveActiveFestiveTheme(mode: FestiveThemeMode): ActiveFestive
   const month = now.getMonth() + 1; // 1..12
   const day = now.getDate();
 
-  if (month === 12 && day >= 10 && day <= 26) return 'noel';
-  if ((month === 12 && day >= 27) || (month === 1 && day <= 15)) return 'newyear2027';
+  if (month === 12 && day >= 10 && day <= 31) return 'noel';
+  if (month === 1 && day >= 1 && day <= 31) return 'newyear2027';
   return 'off';
 }
 
