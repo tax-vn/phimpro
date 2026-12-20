@@ -992,7 +992,6 @@ export default function App() {
           }}
           onOpenInstallGuide={() => setInstallGuideOpen(true)}
           onLaunchFireworks={launchFireworks}
-          onOpenMovie={(movieSlug) => openModalWithFocusMemory(() => setActiveMovieSlug(movieSlug))}
           onToast={showToast}
           onClose={() => {
             setSettingsOpen(false);
