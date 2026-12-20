@@ -10,6 +10,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FestiveFireworksCanvas,
+  FestiveGreetingStrip,
+  FestiveSnowOverlay,
+  FestiveWordmarkAccent,
+  HolidayStringLights,
+  resolveActiveFestiveTheme,
+} from './components/FestiveEffects';
 import { FilterPickerModal } from './components/FilterPickerModal';
 import { MovieCard } from './components/MovieCard';
 import { MovieDetailModal } from './components/MovieDetailModal';
@@ -94,7 +102,18 @@ export default function App() {
   const [activePicker, setActivePicker] = useState<PickerKind>(null);
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [fireworkNonce, setFireworkNonce] = useState(0);
+  const [festiveBannerDismissed, setFestiveBannerDismissed] = useState(false);
   const pwa = usePWAInstall();
+
+  const activeFestiveTheme = useMemo(
+    () => resolveActiveFestiveTheme(settings.festiveMode),
+    [settings.festiveMode]
+  );
+
+  const launchFireworks = useCallback(() => {
+    setFireworkNonce((n) => n + 1);
+  }, []);
 
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const gridContainerRef = useRef<HTMLDivElement>(null);
@@ -442,9 +461,18 @@ export default function App() {
 
   return (
     <div className={`min-h-screen bg-[#08090C] text-[#F4F5F7] ${isCinemaTheater ? '' : settings.showRemoteHints ? 'pb-16' : 'pb-10'}`}>
+      {/* Festive Noel / New Year 2027 overlays (suspended in Theater Mode for 0% projector overhead) */}
+      {!isCinemaTheater && (
+        <>
+          <FestiveSnowOverlay theme={activeFestiveTheme} />
+          <FestiveFireworksCanvas burstNonce={fireworkNonce} active={!isCinemaTheater} />
+        </>
+      )}
+
       <div className={isCinemaTheater ? 'hidden' : ''}>
       {/* Top Bar: Clean 3-zone contract (Wordmark — 5 single-line nav links — 1 primary Search CTA) */}
       <header className="sticky top-0 z-30 border-b border-[#1E222E] bg-[#08090C]">
+        <HolidayStringLights theme={activeFestiveTheme} />
         <div className="mx-auto flex max-w-[1440px] items-center justify-between px-5 py-3.5 sm:px-8">
           <button
             type="button"
@@ -452,13 +480,16 @@ export default function App() {
             onClick={handleHomeReset}
             className="mr-6 flex items-center font-[var(--font-display)] text-2xl font-extrabold tracking-tight text-[#F4F5F7] whitespace-nowrap shrink-0"
           >
-            <img
-              src="./favicon-64.png"
-              alt=""
-              aria-hidden="true"
-              referrerPolicy="no-referrer"
-              className="mr-2.5 h-8 w-8 rounded-lg object-cover shrink-0"
-            />
+            <span className="relative mr-2.5 inline-flex shrink-0">
+              <img
+                src="./favicon-64.png"
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                className="h-8 w-8 rounded-lg object-cover shrink-0"
+              />
+              <FestiveWordmarkAccent theme={activeFestiveTheme} />
+            </span>
             <span>
               <span className="text-[#E50914]">KK</span>Phim
             </span>
@@ -536,6 +567,20 @@ export default function App() {
 
       {/* Workspace Control Strip: Library Tabs, TV-Friendly Filters & TV Optimization Drawer */}
       <section className="mx-auto max-w-[1440px] px-5 pt-5 sm:px-8">
+        {!festiveBannerDismissed && activeFestiveTheme !== 'off' && (
+          <FestiveGreetingStrip
+            theme={activeFestiveTheme}
+            onToggleTheme={() => {
+              const nextMode = activeFestiveTheme === 'noel' ? 'newyear2027' : 'noel';
+              handleUpdateSettings({ festiveMode: nextMode });
+              if (nextMode === 'newyear2027') {
+                launchFireworks();
+              }
+            }}
+            onLaunchFireworks={launchFireworks}
+            onDismiss={() => setFestiveBannerDismissed(true)}
+          />
+        )}
         <div className="flex flex-wrap items-center justify-between border-b border-[#1D212D] pb-2.5">
           <div className="flex flex-wrap items-center">
             <button
@@ -933,12 +978,18 @@ export default function App() {
         <TvSettingsModal
           settings={settings}
           pwa={pwa}
-          onUpdateSettings={handleUpdateSettings}
+          onUpdateSettings={(patch) => {
+            if (patch.festiveMode && patch.festiveMode !== 'off') {
+              setFestiveBannerDismissed(false);
+            }
+            handleUpdateSettings(patch);
+          }}
           onCacheCleared={() => {
             showToast('Đã xóa bộ nhớ đệm API. Đang tải dữ liệu mới...', 'success');
             setReloadNonce((n) => n + 1);
           }}
           onOpenInstallGuide={() => setInstallGuideOpen(true)}
+          onLaunchFireworks={launchFireworks}
           onToast={showToast}
           onClose={() => {
             setSettingsOpen(false);

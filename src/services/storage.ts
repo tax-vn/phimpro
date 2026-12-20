@@ -71,6 +71,7 @@ export const DEFAULT_TV_SETTINGS: TVSettings = {
   autoFullscreen: true,
   autoNext: true,
   showRemoteHints: true,
+  festiveMode: 'auto',
 };
 
 function safeReadJson<T>(key: string, fallback: T): T {
@@ -101,10 +102,18 @@ export function loadTVSettings(): TVSettings {
       saved.maxResolution === '720p'
         ? saved.maxResolution
         : DEFAULT_TV_SETTINGS.maxResolution;
+    const validFestive =
+      saved.festiveMode === 'auto' ||
+      saved.festiveMode === 'noel' ||
+      saved.festiveMode === 'newyear2027' ||
+      saved.festiveMode === 'off'
+        ? saved.festiveMode
+        : DEFAULT_TV_SETTINGS.festiveMode;
     return {
       ...DEFAULT_TV_SETTINGS,
       ...saved,
       maxResolution: validRes,
+      festiveMode: validFestive,
       bufferProfile:
         saved.bufferProfile && BUFFER_PROFILES[saved.bufferProfile]
           ? saved.bufferProfile

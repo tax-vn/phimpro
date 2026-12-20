@@ -1,8 +1,8 @@
-import { Database, Download, HardDrive, Keyboard, Monitor, RefreshCw, Trash2, X } from 'lucide-react';
+import { Database, Download, HardDrive, Keyboard, Monitor, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiCache } from '../services/cache';
 import { BUFFER_PROFILES } from '../services/storage';
-import { BufferProfileId, CacheStats, MaxResolutionId, TVSettings } from '../types/movie';
+import { BufferProfileId, CacheStats, FestiveThemeMode, MaxResolutionId, TVSettings } from '../types/movie';
 import { PWAInstallButton, PWAInstallState } from './PWAInstallButton';
 
 interface TvSettingsModalProps {
@@ -11,9 +11,37 @@ interface TvSettingsModalProps {
   onUpdateSettings: (patch: Partial<TVSettings>) => void;
   onCacheCleared: () => void;
   onOpenInstallGuide: () => void;
+  onLaunchFireworks: () => void;
   onToast?: (text: string, tone?: 'neutral' | 'success' | 'warning') => void;
   onClose: () => void;
 }
+
+const FESTIVE_OPTIONS: Array<{
+  id: FestiveThemeMode;
+  label: string;
+  desc: string;
+}> = [
+  {
+    id: 'auto',
+    label: 'Tự động theo lịch',
+    desc: 'Bật Noel (10–26/12) và Năm mới 2027 (27/12–15/01).',
+  },
+  {
+    id: 'noel',
+    label: 'Noel / Giáng sinh',
+    desc: 'Tuyết rơi nhẹ, mũ Noel và đèn dây ấm áp trên thanh menu.',
+  },
+  {
+    id: 'newyear2027',
+    label: 'Năm mới 2027',
+    desc: 'Kim tuyến vàng lấp lánh, đếm ngược và pháo hoa chào 2027.',
+  },
+  {
+    id: 'off',
+    label: 'Tắt hiệu ứng',
+    desc: 'Giữ giao diện rạp phim thuần túy, tối ưu tối đa máy chiếu yếu.',
+  },
+];
 
 const PROFILE_ORDER: BufferProfileId[] = ['projector-lite', 'tv-balanced', 'cinema-deep'];
 
@@ -50,6 +78,7 @@ export function TvSettingsModal({
   onUpdateSettings,
   onCacheCleared,
   onOpenInstallGuide,
+  onLaunchFireworks,
   onToast,
   onClose,
 }: TvSettingsModalProps) {
@@ -233,6 +262,67 @@ export function TvSettingsModal({
                 );
               })}
             </div>
+          </section>
+
+          {/* Section 1C: Festive Noel & New Year 2027 Theme */}
+          <section className="border-t border-[#232735] pt-6">
+            <div className="mb-3 flex flex-wrap items-center justify-between">
+              <div className="mb-2 mr-4 flex items-center">
+                <Sparkles className="mr-2 h-4 w-4 text-[#FACC15]" />
+                <h3 className="font-[var(--font-display)] text-base font-semibold text-[#F4F5F7]">
+                  Hiệu ứng lễ hội Noel & Năm mới 2027
+                </h3>
+              </div>
+              <button
+                type="button"
+                data-tv-focus="true"
+                onClick={() => {
+                  onLaunchFireworks();
+                  onClose();
+                }}
+                className="mb-2 flex h-9 items-center rounded-lg border border-[#FACC15]/50 bg-[#251E0E] px-3.5 text-xs font-semibold text-[#FACC15] transition-colors hover:bg-[#332912] whitespace-nowrap"
+              >
+                <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                <span>Thử bắn pháo hoa</span>
+              </button>
+            </div>
+            <div className="-mx-1.5 flex flex-wrap">
+              {FESTIVE_OPTIONS.map((opt) => {
+                const active = settings.festiveMode === opt.id;
+                return (
+                  <div key={opt.id} className="mb-2.5 w-1/2 px-1.5 md:w-1/4">
+                    <button
+                      type="button"
+                      data-tv-focus="true"
+                      onClick={() => {
+                        onUpdateSettings({ festiveMode: opt.id });
+                        if (opt.id === 'newyear2027') {
+                          onLaunchFireworks();
+                        }
+                      }}
+                      className={`flex h-full w-full flex-col justify-between rounded-xl border p-3.5 text-left transition-colors ${
+                        active
+                          ? 'border-[#E50914] bg-[#1D1418]'
+                          : 'border-[#262B3A] bg-[#171A23] hover:bg-[#1E222E]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-[var(--font-display)] text-sm font-bold text-white">
+                          {opt.label}
+                        </span>
+                        {active && (
+                          <span className="ml-1 text-[11px] font-semibold text-[#FACC15]">✓</span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{opt.desc}</p>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-xs text-zinc-500">
+              Mọi hiệu ứng lễ hội tự động tắt hoàn toàn khi đang chiếu phim toàn màn hình để đảm bảo độ mượt tối đa trên máy chiếu.
+            </p>
           </section>
 
           {/* Section 2: Toggles */}
