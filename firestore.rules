@@ -1,0 +1,175 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny everything unless explicitly allowed below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string
+        && dateKey.size() == 10
+        && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isSafePosterUrl(url) {
+      return url is string
+        && url.size() <= 400
+        && (url == '' || url.matches('^https?://.+'));
+    }
+
+    // ---- Validation Blueprints (Anti-Update-Gap) ----
+    function isValidSiteOverview(data) {
+      return data.keys().hasAll(['totalVisits', 'totalMovieViews', 'updatedAt'])
+        && data.keys().hasOnly(['totalVisits', 'totalMovieViews', 'updatedAt'])
+        && data.totalVisits is int
+        && data.totalVisits >= 0
+        && data.totalMovieViews is int
+        && data.totalMovieViews >= 0
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDailyStat(data, dateKey) {
+      return data.keys().hasAll(['date', 'visits', 'movieViews', 'updatedAt'])
+        && data.keys().hasOnly(['date', 'visits', 'movieViews', 'updatedAt'])
+        && isValidDateKey(data.date)
+        && data.date == dateKey
+        && data.visits is int
+        && data.visits >= 0
+        && data.movieViews is int
+        && data.movieViews >= 0
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMovieStat(data, slug) {
+      return data.keys().hasAll(['slug', 'name', 'year', 'posterUrl', 'views', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'name', 'year', 'posterUrl', 'views', 'updatedAt'])
+        && isValidId(data.slug)
+        && data.slug == slug
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 160
+        && data.year is string
+        && data.year.size() <= 16
+        && isSafePosterUrl(data.posterUrl)
+        && data.views is int
+        && data.views >= 1
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    // ---- Action-Based Counter Transition Helpers ----
+    function isOverviewVisitIncrement() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['totalVisits', 'updatedAt'])
+        && incoming().totalVisits == existing().totalVisits + 1
+        && incoming().totalMovieViews == existing().totalMovieViews;
+    }
+
+    function isOverviewMovieIncrement() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['totalMovieViews', 'updatedAt'])
+        && incoming().totalMovieViews == existing().totalMovieViews + 1
+        && incoming().totalVisits == existing().totalVisits;
+    }
+
+    function isDailyVisitIncrement() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['visits', 'updatedAt'])
+        && incoming().visits == existing().visits + 1
+        && incoming().movieViews == existing().movieViews
+        && incoming().date == existing().date;
+    }
+
+    function isDailyMovieIncrement() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['movieViews', 'updatedAt'])
+        && incoming().movieViews == existing().movieViews + 1
+        && incoming().visits == existing().visits
+        && incoming().date == existing().date;
+    }
+
+    // ---- Collection: /site_stats/{docId} ----
+    // Public aggregate visit & movie view counter singleton at /site_stats/overview (no PII).
+    match /site_stats/{docId} {
+      allow get: if isValidId(docId) && docId == 'overview';
+      allow list: if false;
+
+      allow create: if isValidId(docId)
+        && docId == 'overview'
+        && isValidSiteOverview(incoming())
+        && (
+          (incoming().totalVisits == 1 && incoming().totalMovieViews == 0)
+          || (incoming().totalVisits == 0 && incoming().totalMovieViews == 1)
+        );
+
+      allow update: if isValidSiteOverview(incoming())
+        && isValidId(docId)
+        && docId == 'overview'
+        && (isOverviewVisitIncrement() || isOverviewMovieIncrement());
+
+      allow delete: if false;
+    }
+
+    // ---- Collection: /daily_stats/{dateKey} ----
+    // Public daily aggregate visit & movie view counters keyed by YYYY-MM-DD (no PII).
+    match /daily_stats/{dateKey} {
+      allow get: if isValidDateKey(dateKey);
+      allow list: if false;
+
+      allow create: if isValidDateKey(dateKey)
+        && isValidDailyStat(incoming(), dateKey)
+        && (
+          (incoming().visits == 1 && incoming().movieViews == 0)
+          || (incoming().visits == 0 && incoming().movieViews == 1)
+        );
+
+      allow update: if isValidDailyStat(incoming(), dateKey)
+        && isValidDateKey(dateKey)
+        && (isDailyVisitIncrement() || isDailyMovieIncrement());
+
+      allow delete: if false;
+    }
+
+    // ---- Collection: /movie_stats/{slug} ----
+    // Public per-movie view counter powering the most-watched movies leaderboard (no PII).
+    // Metadata (slug, name, year, posterUrl) is locked immutable after creation to prevent defacement.
+    match /movie_stats/{slug} {
+      allow get: if isValidId(slug);
+      allow list: if resource.data.views is int
+        && resource.data.views >= 1
+        && request.query.limit != null
+        && request.query.limit <= 20;
+
+      allow create: if isValidId(slug)
+        && isValidMovieStat(incoming(), slug)
+        && incoming().views == 1;
+
+      allow update: if isValidMovieStat(incoming(), slug)
+        && isValidId(slug)
+        && incoming().slug == existing().slug
+        && incoming().name == existing().name
+        && incoming().year == existing().year
+        && incoming().posterUrl == existing().posterUrl
+        && incoming().views == existing().views + 1
+        && incoming().diff(existing()).affectedKeys().hasOnly(['views', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

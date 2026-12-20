@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { apiCache } from '../services/cache';
 import { BUFFER_PROFILES } from '../services/storage';
 import { BufferProfileId, CacheStats, FestiveThemeMode, MaxResolutionId, TVSettings } from '../types/movie';
+import { AnalyticsStatsSection } from './AnalyticsStatsSection';
 import { PWAInstallButton, PWAInstallState } from './PWAInstallButton';
 
 interface TvSettingsModalProps {
@@ -12,6 +13,7 @@ interface TvSettingsModalProps {
   onCacheCleared: () => void;
   onOpenInstallGuide: () => void;
   onLaunchFireworks: () => void;
+  onOpenMovie?: (slug: string) => void;
   onToast?: (text: string, tone?: 'neutral' | 'success' | 'warning') => void;
   onClose: () => void;
 }
@@ -79,6 +81,7 @@ export function TvSettingsModal({
   onCacheCleared,
   onOpenInstallGuide,
   onLaunchFireworks,
+  onOpenMovie,
   onToast,
   onClose,
 }: TvSettingsModalProps) {
@@ -405,6 +408,18 @@ export function TvSettingsModal({
               </div>
             </div>
           </section>
+
+          {/* Section 3A: Real-Time Firebase View Analytics */}
+          <AnalyticsStatsSection
+            onSelectMovie={
+              onOpenMovie
+                ? (movieSlug) => {
+                    onClose();
+                    onOpenMovie(movieSlug);
+                  }
+                : undefined
+            }
+          />
 
           {/* Section 3B: Web App (PWA) Installation & Offline Status */}
           <section className="border-t border-[#232735] pt-6">

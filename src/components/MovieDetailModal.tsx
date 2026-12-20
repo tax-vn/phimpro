@@ -8,6 +8,7 @@ import {
   resolveRawImageUrl,
   stripHtml,
 } from '../services/api';
+import { trackMovieView } from '../services/analytics';
 import {
   ActiveEpisode,
   EpisodeServer,
@@ -124,6 +125,13 @@ export function MovieDetailModal({
         if (settings.prefetchEnabled && targetM3u8) {
           prefetchM3u8Manifest(targetM3u8);
         }
+
+        // Record real-time view in Firestore (guarded per session & day)
+        const posterForStats = resolveRawImageUrl(
+          data.movie.poster_url || data.movie.thumb_url,
+          DEFAULT_IMG_CDN
+        );
+        void trackMovieView(data.movie, posterForStats);
 
         setLoading(false);
         window.setTimeout(() => {

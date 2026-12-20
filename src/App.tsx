@@ -27,6 +27,7 @@ import { SearchModal } from './components/SearchModal';
 import { TvSettingsModal } from './components/TvSettingsModal';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useSpatialNavigation } from './hooks/useSpatialNavigation';
+import { trackSiteVisit } from './services/analytics';
 import {
   DEFAULT_IMG_CDN,
   FALLBACK_CATEGORIES,
@@ -139,12 +140,13 @@ export default function App() {
     []
   );
 
-  // Load taxonomies once (cached 24h in IndexedDB)
+  // Load taxonomies once (cached 24h in IndexedDB) and record 1 visit per session/day
   useEffect(() => {
     void fetchTaxonomies().then((res) => {
       setCategories(res.categories);
       setCountries(res.countries);
     });
+    void trackSiteVisit();
   }, []);
 
   // Load movie list from Two-Tier SWR Cache + API
@@ -990,6 +992,7 @@ export default function App() {
           }}
           onOpenInstallGuide={() => setInstallGuideOpen(true)}
           onLaunchFireworks={launchFireworks}
+          onOpenMovie={(movieSlug) => openModalWithFocusMemory(() => setActiveMovieSlug(movieSlug))}
           onToast={showToast}
           onClose={() => {
             setSettingsOpen(false);

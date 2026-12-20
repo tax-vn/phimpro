@@ -1,0 +1,113 @@
+{
+  "entities": {
+    "SiteOverviewStat": {
+      "title": "SiteOverviewStat",
+      "description": "Aggregate site-wide visit and movie view counters for KKPhim TV.",
+      "type": "object",
+      "properties": {
+        "totalVisits": {
+          "type": "integer",
+          "description": "Total recorded app visits across all days (monotonically incremented by +1)."
+        },
+        "totalMovieViews": {
+          "type": "integer",
+          "description": "Total recorded movie opens across all days (monotonically incremented by +1)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest counter update."
+        }
+      },
+      "required": ["totalVisits", "totalMovieViews", "updatedAt"]
+    },
+    "DailyStat": {
+      "title": "DailyStat",
+      "description": "Daily visit and movie view counters keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Calendar date in YYYY-MM-DD format matching the document ID."
+        },
+        "visits": {
+          "type": "integer",
+          "description": "Total app visits on this date (monotonically incremented by +1)."
+        },
+        "movieViews": {
+          "type": "integer",
+          "description": "Total movie opens on this date (monotonically incremented by +1)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update for this day."
+        }
+      },
+      "required": ["date", "visits", "movieViews", "updatedAt"]
+    },
+    "MovieStat": {
+      "title": "MovieStat",
+      "description": "Per-movie view counter used to render the most-watched movies leaderboard.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Movie slug matching the document ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Display title of the movie."
+        },
+        "year": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Release year string (optional, empty if unknown)."
+        },
+        "posterUrl": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Resolved HTTP(S) poster URL or empty string."
+        },
+        "views": {
+          "type": "integer",
+          "description": "Total recorded views for this movie (starts at 1, monotonically incremented by +1)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest view for this movie."
+        }
+      },
+      "required": ["slug", "name", "year", "posterUrl", "views", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/site_stats/{docId}": {
+      "schema": {
+        "$ref": "#/entities/SiteOverviewStat"
+      },
+      "description": "Global site statistics singleton stored at /site_stats/overview."
+    },
+    "/daily_stats/{dateKey}": {
+      "schema": {
+        "$ref": "#/entities/DailyStat"
+      },
+      "description": "Per-day visit and movie view counts indexed by YYYY-MM-DD."
+    },
+    "/movie_stats/{slug}": {
+      "schema": {
+        "$ref": "#/entities/MovieStat"
+      },
+      "description": "Per-movie view counts powering the real-time most-watched leaderboard."
+    }
+  }
+}
