@@ -102,3 +102,79 @@ if (typeof window.ResizeObserver === 'undefined') {
   }
   (window as unknown as { ResizeObserver: unknown }).ResizeObserver = NoopResizeObserver;
 }
+
+if (typeof Promise.prototype.finally !== 'function') {
+  Promise.prototype.finally = function finallyPolyfill<T>(
+    this: Promise<T>,
+    onFinally?: (() => void) | null
+  ): Promise<T> {
+    const cb = typeof onFinally === 'function' ? onFinally : () => {};
+    return this.then(
+      (value) => Promise.resolve(cb()).then(() => value),
+      (reason) =>
+        Promise.resolve(cb()).then(() => {
+          throw reason;
+        })
+    );
+  };
+}
+
+if (typeof Promise.allSettled !== 'function') {
+  Promise.allSettled = function allSettledPolyfill<T>(
+    promises: Iterable<T | PromiseLike<T>>
+  ): Promise<PromiseSettledResult<Awaited<T>>[]> {
+    const arr = Array.from(promises);
+    return Promise.all(
+      arr.map((p) =>
+        Promise.resolve(p).then(
+          (value) => ({ status: 'fulfilled' as const, value: value as Awaited<T> }),
+          (reason) => ({ status: 'rejected' as const, reason })
+        )
+      )
+    );
+  };
+}
+
+if (typeof Array.prototype.flat !== 'function') {
+  (Array.prototype as unknown as { flat: (depth?: number) => unknown[] }).flat = function flatPolyfill(
+    this: unknown[],
+    depth?: number
+  ): unknown[] {
+    const maxDepth = typeof depth === 'number' ? depth : 1;
+    const result: unknown[] = [];
+    const flatten = (items: unknown[], d: number) => {
+      for (let i = 0; i < items.length; i++) {
+        const val = items[i];
+        if (Array.isArray(val) && d > 0) {
+          flatten(val, d - 1);
+        } else {
+          result.push(val);
+        }
+      }
+    };
+    flatten(this, maxDepth);
+    return result;
+  };
+}
+
+if (typeof Array.prototype.flatMap !== 'function') {
+  Array.prototype.flatMap = function flatMapPolyfill<T, U>(
+    this: T[],
+    callback: (value: T, index: number, array: T[]) => U | readonly U[],
+    thisArg?: unknown
+  ): U[] {
+    const result: U[] = [];
+    for (let i = 0; i < this.length; i++) {
+      const mapped = callback.call(thisArg, this[i], i, this);
+      if (Array.isArray(mapped)) {
+        for (let j = 0; j < mapped.length; j++) {
+          result.push(mapped[j] as U);
+        }
+      } else {
+        result.push(mapped as U);
+      }
+    }
+    return result;
+  };
+}
+

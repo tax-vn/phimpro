@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { transformSync } from 'esbuild';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
@@ -253,6 +254,15 @@ function projectorCompatPlugin(): Plugin {
               }
             }
           );
+          // Enforce strict Chrome 61+ syntax compatibility across all bundled dependencies
+          // (fails the build immediately if any package introduces unsupported syntax like BigInt literals)
+          const downleveled = transformSync(item.code, {
+            target: 'chrome61',
+            loader: 'js',
+            minify: true,
+            legalComments: 'none',
+          });
+          item.code = downleveled.code;
         }
       }
     },
