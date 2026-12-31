@@ -92,6 +92,7 @@ if (typeof window.AbortController === 'undefined') {
 
   (window as unknown as { AbortController: unknown }).AbortController = SimpleAbortController;
   (window as unknown as { AbortSignal: unknown }).AbortSignal = SimpleAbortSignal;
+  (window as unknown as { __KK_POLYFILLED_ABORT__?: boolean }).__KK_POLYFILLED_ABORT__ = true;
 }
 
 if (typeof window.ResizeObserver === 'undefined') {

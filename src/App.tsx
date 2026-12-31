@@ -198,7 +198,9 @@ export default function App() {
         }
       })
       .catch((err) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (controller.signal.aborted || (err && (err as { name?: string }).name === 'AbortError')) {
+          return;
+        }
         setError(err instanceof Error ? err.message : 'Không thể tải danh sách phim.');
         setLoading(false);
       });

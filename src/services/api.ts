@@ -82,11 +82,195 @@ export function resolveOptimizedImageUrl(
   return `${API_BASE}/image.php?url=${encodeURIComponent(raw)}`;
 }
 
+function hasNativeAbortController(): boolean {
+  if (typeof window === 'undefined') return false;
+  if ((window as unknown as { __KK_POLYFILLED_ABORT__?: boolean }).__KK_POLYFILLED_ABORT__) {
+    return false;
+  }
+  return typeof window.AbortController === 'function';
+}
+
+function createAbortError(): Error {
+  const err = new Error('Aborted');
+  err.name = 'AbortError';
+  return err;
+}
+
+function xhrGetJson<T>(url: string, timeoutMs: number, signal?: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (signal && signal.aborted) {
+      reject(createAbortError());
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+    let settled = false;
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (signal) {
+        signal.removeEventListener('abort', onAbort);
+      }
+    };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      try {
+        xhr.abort();
+      } catch {
+        // Ignore abort error
+      }
+      reject(createAbortError());
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      try {
+        xhr.abort();
+      } catch {
+        // Ignore abort error
+      }
+      reject(new Error('Quá thời gian phản hồi từ phimapi.com'));
+    }, timeoutMs);
+
+    if (signal) {
+      signal.addEventListener('abort', onAbort);
+    }
+
+    xhr.open('GET', url, true);
+    xhr.timeout = timeoutMs;
+    xhr.onreadystatechange = () => {
+      if (xhr.readyState !== 4 || settled) return;
+      settled = true;
+      cleanup();
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as T);
+        } catch {
+          reject(new Error('Dữ liệu trả về từ phimapi.com không hợp lệ'));
+        }
+      } else if (xhr.status === 0) {
+        reject(new Error('Không thể kết nối tới phimapi.com (Kiểm tra mạng hoặc DNS TV)'));
+      } else {
+        reject(new Error(`Máy chủ trả về mã lỗi ${xhr.status}`));
+      }
+    };
+    xhr.onerror = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('Không thể kết nối tới phimapi.com (Lỗi mạng trình duyệt TV)'));
+    };
+    xhr.ontimeout = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('Quá thời gian phản hồi từ phimapi.com'));
+    };
+
+    try {
+      xhr.send();
+    } catch {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        reject(new Error('Không thể gửi yêu cầu tải danh sách phim'));
+      }
+    }
+  });
+}
+
+function fetchGetJsonOnce<T>(url: string, timeoutMs: number, signal?: AbortSignal): Promise<T> {
+  if (typeof fetch !== 'function') {
+    return xhrGetJson<T>(url, timeoutMs, signal);
+  }
+
+  return new Promise<T>((resolve, reject) => {
+    if (signal && signal.aborted) {
+      reject(createAbortError());
+      return;
+    }
+
+    const useNativeAbort = hasNativeAbortController();
+    const controller = useNativeAbort ? new AbortController() : null;
+    let settled = false;
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      if (signal) {
+        signal.removeEventListener('abort', onParentAbort);
+      }
+    };
+
+    const onParentAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (controller) {
+        try {
+          controller.abort();
+        } catch {
+          // Ignore
+        }
+      }
+      reject(createAbortError());
+    };
+
+    // Hard timeout guarantee even when native AbortController is unavailable (Samsung Tizen 3/4/5)
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (controller) {
+        try {
+          controller.abort();
+        } catch {
+          // Ignore
+        }
+      }
+      reject(new Error('Quá thời gian phản hồi từ phimapi.com'));
+    }, timeoutMs);
+
+    if (signal) {
+      signal.addEventListener('abort', onParentAbort);
+    }
+
+    const init: RequestInit = { method: 'GET' };
+    if (controller) {
+      init.signal = controller.signal;
+    }
+
+    fetch(url, init)
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`Máy chủ trả về mã lỗi ${res.status}`);
+        }
+        return res.json();
+      })
+      .then((data) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(data as T);
+      })
+      .catch((err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      });
+  });
+}
+
 async function fetchJsonWithRetry<T>(
   url: string,
   options?: { signal?: AbortSignal; timeoutMs?: number; retries?: number }
 ): Promise<T> {
-  const timeoutMs = options?.timeoutMs ?? 12000;
+  const timeoutMs = options?.timeoutMs ?? 10000;
   const retries = options?.retries ?? 2;
 
   // Deduplicate if no caller-specific abort signal or reuse ongoing fetch
@@ -99,32 +283,17 @@ async function fetchJsonWithRetry<T>(
     let lastError: Error | null = null;
     for (let attempt = 0; attempt <= retries; attempt++) {
       if (options?.signal?.aborted) {
-        throw new DOMException('Aborted', 'AbortError');
+        throw createAbortError();
       }
-      const controller = new AbortController();
-      const onParentAbort = () => controller.abort();
-      options?.signal?.addEventListener('abort', onParentAbort, { once: true });
-
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const res = await fetch(url, {
-          method: 'GET',
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        clearTimeout(timer);
-        options?.signal?.removeEventListener('abort', onParentAbort);
-
-        if (!res.ok) {
-          throw new Error(`Máy chủ trả về mã lỗi ${res.status}`);
+        // First try fetch(); on retry (or older Smart TV fetch quirks), try classic XMLHttpRequest
+        if (attempt === 0) {
+          return await fetchGetJsonOnce<T>(url, timeoutMs, options?.signal);
         }
-        return (await res.json()) as T;
+        return await xhrGetJson<T>(url, timeoutMs, options?.signal);
       } catch (err) {
-        clearTimeout(timer);
-        options?.signal?.removeEventListener('abort', onParentAbort);
-
         if (options?.signal?.aborted) {
-          throw new DOMException('Aborted', 'AbortError');
+          throw createAbortError();
         }
         lastError =
           err instanceof Error
@@ -280,7 +449,7 @@ export async function fetchMovieList(
     signal: options?.signal,
     retries: 2,
   });
-  await apiCache.set(cacheKey, freshJson, {
+  void apiCache.set(cacheKey, freshJson, {
     category: 'list',
     ttlMs: LIST_TTL_MS,
     staleMs: LIST_STALE_MS,
@@ -341,7 +510,7 @@ export async function fetchMovieDetail(
     retries: 2,
   });
   if (fresh && fresh.status && fresh.movie) {
-    await apiCache.set(cacheKey, fresh, {
+    void apiCache.set(cacheKey, fresh, {
       category: 'detail',
       ttlMs: DETAIL_TTL_MS,
       staleMs: DETAIL_STALE_MS,
@@ -410,7 +579,7 @@ export async function fetchTaxonomies(): Promise<{
       });
       const list = extractTaxonomy(raw).filter((item) => item && item.slug && item.name);
       if (list.length > 0) {
-        await apiCache.set(cacheKey, list, {
+        void apiCache.set(cacheKey, list, {
           category: 'meta',
           ttlMs: META_TTL_MS,
           staleMs: META_TTL_MS * 3,

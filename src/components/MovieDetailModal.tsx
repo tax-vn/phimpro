@@ -139,7 +139,9 @@ export function MovieDetailModal({
         }, 40);
       })
       .catch((err) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (controller.signal.aborted || (err && (err as { name?: string }).name === 'AbortError')) {
+          return;
+        }
         setError(err instanceof Error ? err.message : 'Lỗi tải chi tiết phim.');
         setLoading(false);
         window.setTimeout(() => closeBtnRef.current?.focus(), 40);

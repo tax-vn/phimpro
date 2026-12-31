@@ -34,6 +34,21 @@ class TwoTierCache {
     if (this.dbPromise) return this.dbPromise;
 
     this.dbPromise = new Promise((resolve) => {
+      let settled = false;
+      const finish = (db: IDBDatabase | null, disableDisk = false) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (disableDisk) {
+          this.diskDisabled = true;
+        }
+        resolve(db);
+      };
+
+      // Samsung Tizen TV browsers can silently stall indexedDB.open() forever;
+      // fall back to fast in-memory RAM cache if disk DB doesn't open within 1s.
+      const timer = setTimeout(() => finish(null, true), 1000);
+
       try {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = () => {
@@ -43,14 +58,11 @@ class TwoTierCache {
             store.createIndex('savedAt', 'savedAt', { unique: false });
           }
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => {
-          this.diskDisabled = true;
-          resolve(null);
-        };
+        req.onsuccess = () => finish(req.result, false);
+        req.onerror = () => finish(null, true);
+        req.onblocked = () => finish(null, true);
       } catch {
-        this.diskDisabled = true;
-        resolve(null);
+        finish(null, true);
       }
     });
 
@@ -100,6 +112,15 @@ class TwoTierCache {
     if (!db) return null;
 
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (val: CacheLookup<T> | null) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      const timer = setTimeout(() => done(null), 1000);
+
       try {
         const tx = db.transaction(STORE_NAME, 'readonly');
         const store = tx.objectStore(STORE_NAME);
@@ -107,25 +128,27 @@ class TwoTierCache {
         req.onsuccess = () => {
           const rec = req.result as CacheRecord<T> | undefined;
           if (!rec) {
-            resolve(null);
+            done(null);
             return;
           }
           const age = Date.now() - rec.savedAt;
           if (age > rec.staleMs) {
             void this.deleteFromDisk(key);
-            resolve(null);
+            done(null);
             return;
           }
           this.setRam(key, rec);
-          resolve({
+          done({
             data: rec.data,
             isStale: age > rec.ttlMs,
             source: 'disk',
           });
         };
-        req.onerror = () => resolve(null);
+        req.onerror = () => done(null);
+        tx.onerror = () => done(null);
+        tx.onabort = () => done(null);
       } catch {
-        resolve(null);
+        done(null);
       }
     });
   }
@@ -158,14 +181,23 @@ class TwoTierCache {
     if (!db) return;
 
     await new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(done, 1000);
       try {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         const store = tx.objectStore(STORE_NAME);
         store.put(record);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
+        tx.oncomplete = done;
+        tx.onerror = done;
+        tx.onabort = done;
       } catch {
-        resolve();
+        done();
       }
     });
 
