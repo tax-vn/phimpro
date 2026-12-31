@@ -82,6 +82,21 @@ export function resolveOptimizedImageUrl(
   return `${API_BASE}/image.php?url=${encodeURIComponent(raw)}`;
 }
 
+function isSmartTvNet(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const w = window as unknown as { tizen?: unknown; webapis?: unknown; webOS?: unknown };
+  if (w.tizen || w.webapis || w.webOS) return true;
+  const ua = navigator.userAgent || '';
+  if (
+    /Tizen|SMART-TV|SmartTV|Web0S|NetCast|HbbTV|BRAVIA|AFT|MIBOX|SHIELD|Projector|Viera|Aquos|Hisense|Philips|CrKey/i.test(
+      ua
+    )
+  ) {
+    return true;
+  }
+  return /X11;\s*Linux/i.test(ua) && /SamsungBrowser/i.test(ua);
+}
+
 function hasNativeAbortController(): boolean {
   if (typeof window === 'undefined') return false;
   if ((window as unknown as { __KK_POLYFILLED_ABORT__?: boolean }).__KK_POLYFILLED_ABORT__) {
@@ -142,7 +157,11 @@ function xhrGetJson<T>(url: string, timeoutMs: number, signal?: AbortSignal): Pr
     }
 
     xhr.open('GET', url, true);
-    xhr.timeout = timeoutMs;
+    try {
+      xhr.timeout = timeoutMs;
+    } catch {
+      // Some legacy Smart TV WebViews disallow setting xhr.timeout; JS timer above enforces timeout
+    }
     xhr.onreadystatechange = () => {
       if (xhr.readyState !== 4 || settled) return;
       settled = true;
@@ -270,8 +289,9 @@ async function fetchJsonWithRetry<T>(
   url: string,
   options?: { signal?: AbortSignal; timeoutMs?: number; retries?: number }
 ): Promise<T> {
-  const timeoutMs = options?.timeoutMs ?? 10000;
-  const retries = options?.retries ?? 2;
+  const isTv = isSmartTvNet();
+  const timeoutMs = options?.timeoutMs ?? (isTv ? 6500 : 8500);
+  const retries = options?.retries ?? 1;
 
   // Deduplicate if no caller-specific abort signal or reuse ongoing fetch
   const existing = inFlightRequests.get(url);
@@ -286,11 +306,13 @@ async function fetchJsonWithRetry<T>(
         throw createAbortError();
       }
       try {
-        // First try fetch(); on retry (or older Smart TV fetch quirks), try classic XMLHttpRequest
-        if (attempt === 0) {
-          return await fetchGetJsonOnce<T>(url, timeoutMs, options?.signal);
+        // On Smart TVs (Samsung Tizen / LG WebOS), XMLHttpRequest is rock-solid on attempt 0;
+        // on modern browsers, try fetch() first and fall back to XHR on retry.
+        const useXhr = isTv ? attempt === 0 : attempt > 0;
+        if (useXhr) {
+          return await xhrGetJson<T>(url, timeoutMs, options?.signal);
         }
-        return await xhrGetJson<T>(url, timeoutMs, options?.signal);
+        return await fetchGetJsonOnce<T>(url, timeoutMs, options?.signal);
       } catch (err) {
         if (options?.signal?.aborted) {
           throw createAbortError();
@@ -447,7 +469,7 @@ export async function fetchMovieList(
 
   const freshJson = await fetchJsonWithRetry<RawListPayload>(url, {
     signal: options?.signal,
-    retries: 2,
+    retries: 1,
   });
   void apiCache.set(cacheKey, freshJson, {
     category: 'list',
@@ -507,7 +529,7 @@ export async function fetchMovieDetail(
 
   const fresh = await fetchJsonWithRetry<MovieDetailResponse>(url, {
     signal: options?.signal,
-    retries: 2,
+    retries: 1,
   });
   if (fresh && fresh.status && fresh.movie) {
     void apiCache.set(cacheKey, fresh, {

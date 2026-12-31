@@ -151,18 +151,44 @@
           } catch (_err) {}
         });
 
-        // Register Service Worker safely in pure ES5; unregister & skip on Samsung Tizen / LG WebOS TVs
-        // where legacy Service Worker caches often break reloads or pin outdated bundles
+        // Register Service Worker safely in pure ES5; unregister, purge caches & reload once on Smart TVs
+        // where legacy Service Worker caches often pin outdated bundles or break reloads
         if ('serviceWorker' in navigator) {
           var ua = navigator.userAgent || '';
-          var isLegacySmartTv = /Tizen|SMART-TV|SmartTV|Web0S|NetCast/i.test(ua);
+          var isLegacySmartTv =
+            Boolean(window.tizen || window.webapis || window.webOS) ||
+            /Tizen|SMART-TV|SmartTV|Web0S|NetCast|HbbTV|BRAVIA|AFT|MIBOX|Projector|Viera|Aquos/i.test(ua) ||
+            (/X11;\s*Linux/i.test(ua) && /SamsungBrowser/i.test(ua));
           if (isLegacySmartTv) {
             try {
               if (navigator.serviceWorker.getRegistrations) {
                 navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  var hadSw = regs && regs.length > 0;
+                  var tasks = [];
                   for (var i = 0; i < regs.length; i++) {
-                    regs[i].unregister();
+                    tasks.push(regs[i].unregister());
                   }
+                  if (window.caches && window.caches.keys) {
+                    tasks.push(
+                      window.caches.keys().then(function (keys) {
+                        var del = [];
+                        for (var k = 0; k < keys.length; k++) {
+                          del.push(window.caches.delete(keys[k]));
+                        }
+                        return Promise.all(del);
+                      })
+                    );
+                  }
+                  Promise.all(tasks).then(function () {
+                    if (hadSw) {
+                      try {
+                        if (!sessionStorage.getItem('kk_tv_sw_purged')) {
+                          sessionStorage.setItem('kk_tv_sw_purged', '1');
+                          window.location.reload();
+                        }
+                      } catch (_reloadErr) {}
+                    }
+                  }).catch(function () {});
                 }).catch(function () {});
               }
             } catch (_unregErr) {}

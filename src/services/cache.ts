@@ -22,10 +22,25 @@ const DB_VERSION = 1;
 const MAX_RAM_ITEMS = 80;
 const MAX_DISK_ITEMS = 260;
 
+function isSmartTvDevice(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const w = window as unknown as { tizen?: unknown; webapis?: unknown; webOS?: unknown };
+  if (w.tizen || w.webapis || w.webOS) return true;
+  const ua = navigator.userAgent || '';
+  if (
+    /Tizen|SMART-TV|SmartTV|Web0S|NetCast|HbbTV|BRAVIA|AFT|MIBOX|SHIELD|Projector|Viera|Aquos|Hisense|Philips|CrKey/i.test(
+      ua
+    )
+  ) {
+    return true;
+  }
+  return /X11;\s*Linux/i.test(ua) && /SamsungBrowser/i.test(ua);
+}
+
 class TwoTierCache {
   private ram = new Map<string, CacheRecord>();
   private dbPromise: Promise<IDBDatabase | null> | null = null;
-  private diskDisabled = false;
+  private diskDisabled = isSmartTvDevice();
 
   private openDb(): Promise<IDBDatabase | null> {
     if (this.diskDisabled || typeof indexedDB === 'undefined') {

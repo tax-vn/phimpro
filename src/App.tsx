@@ -85,6 +85,7 @@ export default function App() {
   const [movies, setMovies] = useState<MovieSummary[]>([]);
   const [cdnImage, setCdnImage] = useState(DEFAULT_IMG_CDN);
   const [loading, setLoading] = useState(true);
+  const [slowLoading, setSlowLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
@@ -140,26 +141,42 @@ export default function App() {
     []
   );
 
-  // Load taxonomies once (cached 24h in IndexedDB) and record 1 visit per session/day
+  // Defer secondary background requests so initial movie list gets 100% of TV CPU & network bandwidth
   useEffect(() => {
-    void fetchTaxonomies().then((res) => {
-      setCategories(res.categories);
-      setCountries(res.countries);
-    });
-    void trackSiteVisit();
+    const taxTimer = window.setTimeout(() => {
+      void fetchTaxonomies().then((res) => {
+        setCategories(res.categories);
+        setCountries(res.countries);
+      });
+    }, 2000);
+    const statsTimer = window.setTimeout(() => {
+      void trackSiteVisit();
+    }, 5000);
+    return () => {
+      window.clearTimeout(taxTimer);
+      window.clearTimeout(statsTimer);
+    };
   }, []);
 
   // Load movie list from Two-Tier SWR Cache + API
   useEffect(() => {
     if (mode === 'favorites' || mode === 'history') {
       setLoading(false);
+      setSlowLoading(false);
       setError(null);
       return;
     }
 
     const controller = new AbortController();
     setLoading(true);
+    setSlowLoading(false);
     setError(null);
+
+    const slowTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted) {
+        setSlowLoading(true);
+      }
+    }, 5500);
 
     const queryParams = {
       mode: mode === 'search' ? ('search' as const) : ('category' as const),
@@ -185,9 +202,11 @@ export default function App() {
     })
       .then((result) => {
         if (controller.signal.aborted) return;
+        window.clearTimeout(slowTimer);
         setMovies(result.items);
         setCdnImage(result.cdnImage);
         setTotalPages(result.totalPages);
+        setSlowLoading(false);
         setLoading(false);
 
         // Predictive prefetch of the next page for instant Channel Down / Page Next
@@ -201,11 +220,16 @@ export default function App() {
         if (controller.signal.aborted || (err && (err as { name?: string }).name === 'AbortError')) {
           return;
         }
+        window.clearTimeout(slowTimer);
         setError(err instanceof Error ? err.message : 'Không thể tải danh sách phim.');
+        setSlowLoading(false);
         setLoading(false);
       });
 
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(slowTimer);
+      controller.abort();
+    };
   }, [
     mode,
     category,
@@ -778,21 +802,39 @@ export default function App() {
         {/* Classic percentage flex-wrap grid guarantees razor-straight uniform banners on every Chromium version */}
         <div ref={gridContainerRef}>
           {loading ? (
-            <div className="-mx-2 flex flex-wrap">
-              {Array.from({ length: 12 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="mb-4 w-1/2 px-2 sm:w-1/3 md:w-1/4 lg:w-1/5 xl:w-1/6"
-                >
-                  <div className="overflow-hidden rounded-xl border border-[#1E222E] bg-[#12141B]">
-                    <div className="block h-0 w-full animate-pulse bg-[#181C27] pb-[150%]" />
-                    <div className="h-[72px] p-3">
-                      <div className="h-4 w-4/5 animate-pulse rounded bg-[#1E222F]" />
-                      <div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-[#181C27]" />
+            <div>
+              {slowLoading && (
+                <div className="mb-4 flex flex-wrap items-center justify-between rounded-xl border border-[#2A2F3E] bg-[#12141B] px-4 py-3 text-sm text-zinc-200">
+                  <span className="my-1 mr-4">
+                    Đang kết nối tới máy chủ phim (mạng TV phản hồi chậm)...
+                  </span>
+                  <button
+                    type="button"
+                    data-tv-focus="true"
+                    onClick={() => setReloadNonce((n) => n + 1)}
+                    className="my-1 flex h-9 items-center rounded-lg bg-[#E50914] px-4 text-xs font-semibold text-white hover:bg-[#c80812] whitespace-nowrap"
+                  >
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                    <span>Tải lại ngay</span>
+                  </button>
+                </div>
+              )}
+              <div className="-mx-2 flex flex-wrap">
+                {Array.from({ length: 12 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="mb-4 w-1/2 px-2 sm:w-1/3 md:w-1/4 lg:w-1/5 xl:w-1/6"
+                  >
+                    <div className="overflow-hidden rounded-xl border border-[#1E222E] bg-[#12141B]">
+                      <div className="block h-0 w-full bg-[#181C27] pb-[150%]" />
+                      <div className="h-[72px] p-3">
+                        <div className="h-4 w-4/5 rounded bg-[#1E222F]" />
+                        <div className="mt-2 h-3 w-1/2 rounded bg-[#181C27]" />
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           ) : error ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-[#262B3A] bg-[#12141B] px-6 py-16 text-center">

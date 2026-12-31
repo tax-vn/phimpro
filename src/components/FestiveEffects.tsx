@@ -5,14 +5,39 @@ import { FestiveThemeMode } from '../types/movie';
 export type ActiveFestiveTheme = 'noel' | 'newyear2027' | 'off';
 
 /**
+ * Detects Smart TV & legacy projector browsers (Samsung Tizen, LG WebOS, Android TV, etc.)
+ * where heavy full-screen CSS animations, box-shadows, and 1s timers can starve the GPU/compositor.
+ */
+export function isSmartTvBrowser(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const w = window as unknown as { tizen?: unknown; webapis?: unknown; webOS?: unknown };
+  if (w.tizen || w.webapis || w.webOS) return true;
+  const ua = navigator.userAgent || '';
+  if (
+    /Tizen|SMART-TV|SmartTV|Web0S|NetCast|HbbTV|BRAVIA|AFT|MIBOX|SHIELD|Projector|Viera|Aquos|Hisense|Philips|CrKey/i.test(
+      ua
+    )
+  ) {
+    return true;
+  }
+  // Samsung Internet on Tizen TV in "Desktop mode" often sends X11; Linux + SamsungBrowser
+  if (/X11;\s*Linux/i.test(ua) && /SamsungBrowser/i.test(ua)) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Resolves the effective seasonal theme based on user preference and current calendar date.
- * - Dec 10 – Dec 31: Noel (Christmas)
- * - Jan 01 – Jan 31 (2027): New Year 2027
+ * - On Smart TVs / Projectors, 'auto' stays 'off' so 100% of GPU/RAM goes to loading & playback.
+ * - On Desktop & Mobile: Dec 10 – Dec 31 = Noel; Jan 01 – Jan 31 = New Year 2027.
  */
 export function resolveActiveFestiveTheme(mode: FestiveThemeMode): ActiveFestiveTheme {
   if (mode === 'off') return 'off';
   if (mode === 'noel') return 'noel';
   if (mode === 'newyear2027') return 'newyear2027';
+
+  if (isSmartTvBrowser()) return 'off';
 
   const now = new Date();
   const month = now.getMonth() + 1; // 1..12
@@ -29,54 +54,39 @@ interface FlakeSpec {
   duration: number;
   delay: number;
   opacity: number;
-  drift: number;
   kind: 'dot' | 'crystal' | 'diamond' | 'bar';
   color: string;
   desktopOnly: boolean;
 }
 
 const NOEL_FLAKES: FlakeSpec[] = [
-  { left: 3, size: 6, duration: 11, delay: -2, opacity: 0.72, drift: 22, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
-  { left: 8, size: 12, duration: 15, delay: -7, opacity: 0.65, drift: -26, kind: 'crystal', color: '#E0F2FE', desktopOnly: false },
-  { left: 13, size: 4, duration: 9, delay: -4, opacity: 0.6, drift: 16, kind: 'dot', color: '#F8FAFC', desktopOnly: true },
-  { left: 18, size: 7, duration: 13, delay: -9, opacity: 0.75, drift: -20, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
-  { left: 23, size: 11, duration: 16, delay: -1, opacity: 0.58, drift: 28, kind: 'crystal', color: '#DBEAFE', desktopOnly: true },
-  { left: 28, size: 5, duration: 10, delay: -6, opacity: 0.68, drift: -18, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
-  { left: 34, size: 8, duration: 14, delay: -3, opacity: 0.64, drift: 24, kind: 'dot', color: '#F1F5F9', desktopOnly: true },
-  { left: 39, size: 13, duration: 17, delay: -11, opacity: 0.56, drift: -22, kind: 'crystal', color: '#E0F2FE', desktopOnly: false },
-  { left: 45, size: 5, duration: 11.5, delay: -5, opacity: 0.72, drift: 18, kind: 'dot', color: '#FFFFFF', desktopOnly: true },
-  { left: 50, size: 7, duration: 12.5, delay: -8, opacity: 0.7, drift: -24, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
-  { left: 56, size: 12, duration: 16.5, delay: -2.5, opacity: 0.55, drift: 26, kind: 'crystal', color: '#DBEAFE', desktopOnly: true },
-  { left: 61, size: 5, duration: 9.8, delay: -6.5, opacity: 0.66, drift: -16, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
-  { left: 67, size: 7, duration: 13.8, delay: -1.5, opacity: 0.7, drift: 20, kind: 'dot', color: '#F8FAFC', desktopOnly: true },
-  { left: 72, size: 13, duration: 15.5, delay: -10, opacity: 0.6, drift: -28, kind: 'crystal', color: '#E0F2FE', desktopOnly: false },
-  { left: 78, size: 4, duration: 10.5, delay: -3.5, opacity: 0.65, drift: 15, kind: 'dot', color: '#FFFFFF', desktopOnly: true },
-  { left: 83, size: 7, duration: 12.8, delay: -7.5, opacity: 0.74, drift: -20, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
-  { left: 88, size: 11, duration: 16, delay: -4.2, opacity: 0.58, drift: 22, kind: 'crystal', color: '#DBEAFE', desktopOnly: true },
-  { left: 93, size: 6, duration: 11.2, delay: -9.2, opacity: 0.72, drift: -18, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
-  { left: 97, size: 4, duration: 13.2, delay: -0.8, opacity: 0.62, drift: -14, kind: 'dot', color: '#F1F5F9', desktopOnly: true },
+  { left: 5, size: 6, duration: 11, delay: -2, opacity: 0.72, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
+  { left: 14, size: 12, duration: 15, delay: -7, opacity: 0.65, kind: 'crystal', color: '#E0F2FE', desktopOnly: false },
+  { left: 24, size: 6, duration: 13, delay: -9, opacity: 0.75, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
+  { left: 34, size: 5, duration: 10, delay: -6, opacity: 0.68, kind: 'dot', color: '#FFFFFF', desktopOnly: true },
+  { left: 43, size: 12, duration: 16, delay: -11, opacity: 0.58, kind: 'crystal', color: '#E0F2FE', desktopOnly: false },
+  { left: 52, size: 7, duration: 12.5, delay: -8, opacity: 0.7, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
+  { left: 62, size: 5, duration: 9.8, delay: -5, opacity: 0.66, kind: 'dot', color: '#FFFFFF', desktopOnly: true },
+  { left: 72, size: 12, duration: 15.5, delay: -10, opacity: 0.6, kind: 'crystal', color: '#E0F2FE', desktopOnly: false },
+  { left: 82, size: 7, duration: 12.8, delay: -7.5, opacity: 0.74, kind: 'dot', color: '#FFFFFF', desktopOnly: false },
+  { left: 91, size: 6, duration: 11.2, delay: -4, opacity: 0.72, kind: 'dot', color: '#FFFFFF', desktopOnly: true },
 ];
 
 const NEWYEAR_SPARKLES: FlakeSpec[] = [
-  { left: 4, size: 7, duration: 11, delay: -1, opacity: 0.82, drift: 26, kind: 'diamond', color: '#FACC15', desktopOnly: false },
-  { left: 10, size: 8, duration: 13, delay: -6, opacity: 0.72, drift: -24, kind: 'bar', color: '#EF4444', desktopOnly: false },
-  { left: 16, size: 6, duration: 10, delay: -3, opacity: 0.76, drift: 20, kind: 'diamond', color: '#FEF08A', desktopOnly: true },
-  { left: 22, size: 7, duration: 14, delay: -8, opacity: 0.78, drift: -22, kind: 'diamond', color: '#F59E0B', desktopOnly: false },
-  { left: 29, size: 9, duration: 12, delay: -4, opacity: 0.68, drift: 28, kind: 'bar', color: '#FDE047', desktopOnly: true },
-  { left: 36, size: 6, duration: 15, delay: -10, opacity: 0.74, drift: -26, kind: 'diamond', color: '#FFFFFF', desktopOnly: false },
-  { left: 43, size: 8, duration: 11.5, delay: -2, opacity: 0.8, drift: 18, kind: 'bar', color: '#22C55E', desktopOnly: true },
-  { left: 49, size: 7, duration: 13.5, delay: -7, opacity: 0.84, drift: -20, kind: 'diamond', color: '#FACC15', desktopOnly: false },
-  { left: 57, size: 8, duration: 12.2, delay: -5, opacity: 0.72, drift: 24, kind: 'bar', color: '#EF4444', desktopOnly: true },
-  { left: 63, size: 6, duration: 10.6, delay: -9, opacity: 0.8, drift: -18, kind: 'diamond', color: '#FEF08A', desktopOnly: false },
-  { left: 70, size: 9, duration: 14.5, delay: -1.5, opacity: 0.72, drift: 22, kind: 'bar', color: '#F59E0B', desktopOnly: true },
-  { left: 76, size: 7, duration: 12.8, delay: -6.5, opacity: 0.82, drift: -24, kind: 'diamond', color: '#FACC15', desktopOnly: false },
-  { left: 82, size: 6, duration: 11.2, delay: -3.2, opacity: 0.74, drift: 16, kind: 'diamond', color: '#FFFFFF', desktopOnly: true },
-  { left: 89, size: 8, duration: 13.8, delay: -8.5, opacity: 0.76, drift: -26, kind: 'bar', color: '#FDE047', desktopOnly: false },
-  { left: 95, size: 7, duration: 10.4, delay: -4.4, opacity: 0.8, drift: -18, kind: 'diamond', color: '#FACC15', desktopOnly: true },
+  { left: 6, size: 7, duration: 11, delay: -1, opacity: 0.82, kind: 'diamond', color: '#FACC15', desktopOnly: false },
+  { left: 16, size: 8, duration: 13, delay: -6, opacity: 0.72, kind: 'bar', color: '#EF4444', desktopOnly: false },
+  { left: 28, size: 7, duration: 14, delay: -8, opacity: 0.78, kind: 'diamond', color: '#F59E0B', desktopOnly: false },
+  { left: 40, size: 6, duration: 15, delay: -10, opacity: 0.74, kind: 'diamond', color: '#FFFFFF', desktopOnly: true },
+  { left: 51, size: 7, duration: 13.5, delay: -7, opacity: 0.84, kind: 'diamond', color: '#FACC15', desktopOnly: false },
+  { left: 63, size: 8, duration: 12.2, delay: -5, opacity: 0.72, kind: 'bar', color: '#EF4444', desktopOnly: true },
+  { left: 74, size: 7, duration: 12.8, delay: -6.5, opacity: 0.82, kind: 'diamond', color: '#FACC15', desktopOnly: false },
+  { left: 86, size: 8, duration: 13.8, delay: -8.5, opacity: 0.76, kind: 'bar', color: '#FDE047', desktopOnly: false },
+  { left: 94, size: 7, duration: 10.4, delay: -4.4, opacity: 0.8, kind: 'diamond', color: '#FACC15', desktopOnly: true },
 ];
 
 export function FestiveSnowOverlay({ theme }: { theme: ActiveFestiveTheme }) {
-  if (theme === 'off') return null;
+  // Never mount full-screen animated particle layers on Smart TVs/Projectors
+  if (theme === 'off' || isSmartTvBrowser()) return null;
 
   const items = theme === 'noel' ? NOEL_FLAKES : NEWYEAR_SPARKLES;
   const cls = theme === 'noel' ? 'kk-flake' : 'kk-confetti';
@@ -91,8 +101,7 @@ export function FestiveSnowOverlay({ theme }: { theme: ActiveFestiveTheme }) {
           left: `${item.left}%`,
           animationDuration: `${item.duration}s`,
           animationDelay: `${item.delay}s`,
-          ['--flake-opacity' as string]: String(item.opacity),
-          ['--flake-drift' as string]: `${item.drift}px`,
+          opacity: item.opacity,
         };
 
         if (item.kind === 'crystal') {
@@ -105,7 +114,6 @@ export function FestiveSnowOverlay({ theme }: { theme: ActiveFestiveTheme }) {
                 color: item.color,
                 fontSize: `${item.size}px`,
                 lineHeight: 1,
-                textShadow: '0 0 6px rgba(186, 230, 253, 0.55)',
               }}
             >
               ❄
@@ -123,7 +131,6 @@ export function FestiveSnowOverlay({ theme }: { theme: ActiveFestiveTheme }) {
                 width: `${item.size}px`,
                 height: `${item.size}px`,
                 backgroundColor: item.color,
-                boxShadow: `0 0 8px ${item.color}`,
                 borderRadius: '1px',
               }}
             />
@@ -155,7 +162,6 @@ export function FestiveSnowOverlay({ theme }: { theme: ActiveFestiveTheme }) {
               width: `${item.size}px`,
               height: `${item.size}px`,
               backgroundColor: item.color,
-              boxShadow: '0 0 6px rgba(255,255,255,0.6)',
             }}
           />
         );
@@ -169,13 +175,14 @@ const NEWYEAR_BULB_COLORS = ['#FACC15', '#FEF08A', '#EF4444', '#F59E0B', '#FFFFF
 
 /**
  * Slim string lights draped subtly along the bottom edge of the sticky header.
- * Uses absolute positioning so it adds 0px height to the sticky header bar.
+ * Static (non-animated) on Smart TVs to avoid GPU compositor overload.
  */
 export function HolidayStringLights({ theme }: { theme: ActiveFestiveTheme }) {
   if (theme === 'off') return null;
 
+  const isTv = isSmartTvBrowser();
   const palette = theme === 'noel' ? NOEL_BULB_COLORS : NEWYEAR_BULB_COLORS;
-  const count = 26;
+  const count = isTv ? 14 : 20;
 
   return (
     <div
@@ -185,24 +192,27 @@ export function HolidayStringLights({ theme }: { theme: ActiveFestiveTheme }) {
       {Array.from({ length: count }).map((_, i) => {
         const color = palette[i % palette.length];
         const delay = (i * 0.37) % 3;
-        const duration = 2 + (i % 3) * 0.65;
+        const duration = 2.4 + (i % 3) * 0.65;
         return (
           <span
             key={i}
-            className={`kk-bulb flex flex-col items-center shrink-0 ${
+            className={`${isTv ? '' : 'kk-bulb '}flex flex-col items-center shrink-0 ${
               i % 2 === 1 ? 'hidden sm:flex' : 'flex'
             }`}
-            style={{
-              animationDuration: `${duration}s`,
-              animationDelay: `${delay}s`,
-            }}
+            style={
+              isTv
+                ? undefined
+                : {
+                    animationDuration: `${duration}s`,
+                    animationDelay: `${delay}s`,
+                  }
+            }
           >
             <span className="h-[3px] w-[4px] rounded-t-[1px] bg-[#2B303D]" />
             <span
               className="h-[6px] w-[6px] rounded-full"
               style={{
                 backgroundColor: color,
-                boxShadow: `0 0 8px ${color}`,
               }}
             />
           </span>
@@ -451,9 +461,10 @@ export function FestiveGreetingStrip({
 
   useEffect(() => {
     if (theme === 'off') return;
+    const intervalMs = isSmartTvBrowser() ? 60000 : 1000;
     const timer = window.setInterval(() => {
       setCountdown(getCountdownTo2027());
-    }, 1000);
+    }, intervalMs);
     return () => window.clearInterval(timer);
   }, [theme]);
 

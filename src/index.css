@@ -79,55 +79,37 @@
   background: #3a4154;
 }
 
-/* Lightweight compositor-only festive animations (Chromium 57+ safe, disabled in reduced-motion) */
+/* Lightweight compositor-only festive animations (no CSS vars/calc inside keyframes for old Chromium) */
 @keyframes kkSnowFall {
   0% {
-    transform: translate3d(0, -10vh, 0) rotate(0deg);
-    opacity: 0;
-  }
-  8% {
-    opacity: var(--flake-opacity, 0.72);
+    transform: translate3d(0, -40px, 0);
   }
   50% {
-    transform: translate3d(var(--flake-drift, 18px), 50vh, 0) rotate(180deg);
-  }
-  92% {
-    opacity: var(--flake-opacity, 0.72);
+    transform: translate3d(16px, 50vh, 0);
   }
   100% {
-    transform: translate3d(calc(var(--flake-drift, 18px) * -0.5), 106vh, 0) rotate(360deg);
-    opacity: 0;
+    transform: translate3d(-10px, 106vh, 0);
   }
 }
 
 @keyframes kkGoldDrift {
   0% {
-    transform: translate3d(0, -10vh, 0) rotate(0deg) scale(0.9);
-    opacity: 0;
-  }
-  10% {
-    opacity: var(--flake-opacity, 0.78);
+    transform: translate3d(0, -40px, 0) rotate(0deg);
   }
   50% {
-    transform: translate3d(var(--flake-drift, 24px), 52vh, 0) rotate(220deg) scale(1.08);
-  }
-  90% {
-    opacity: var(--flake-opacity, 0.75);
+    transform: translate3d(20px, 52vh, 0) rotate(180deg);
   }
   100% {
-    transform: translate3d(calc(var(--flake-drift, 24px) * -0.6), 106vh, 0) rotate(420deg) scale(0.85);
-    opacity: 0;
+    transform: translate3d(-12px, 106vh, 0) rotate(360deg);
   }
 }
 
 @keyframes kkBulbTwinkle {
   0%, 100% {
     opacity: 1;
-    transform: scale(1);
   }
   50% {
-    opacity: 0.35;
-    transform: scale(0.84);
+    opacity: 0.4;
   }
 }
 

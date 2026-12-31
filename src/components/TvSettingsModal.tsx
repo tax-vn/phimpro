@@ -24,7 +24,7 @@ const FESTIVE_OPTIONS: Array<{
   {
     id: 'auto',
     label: 'Tự động theo lịch',
-    desc: 'Bật Noel (10–31/12) và Năm mới 2027 (01/01–31/01/2027).',
+    desc: 'Bật Noel (10–31/12) và Năm mới 2027 (01–31/01) trên máy tính/điện thoại; tự tắt trên Smart TV để mượt tối đa.',
   },
   {
     id: 'noel',
