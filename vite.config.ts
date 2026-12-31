@@ -160,9 +160,9 @@ function transformLegacyCss(css: string): string {
   );
   result = result.replace(/var\(--spacing\)/g, '0.25rem');
 
-  // 7. Inline static design tokens (color/radius/text/font-weight/tracking/leading/container)
+  // 7. Inline static design tokens (color/radius/text/font/tracking/leading/container) for Chrome 47+ Tizen
   result = result.replace(
-    /var\(\s*(--(?:color|radius|text|font-weight|tracking|leading|container)-[a-zA-Z0-9_-]+)\s*\)/g,
+    /var\(\s*(--(?:color|radius|text|font|font-weight|tracking|leading|container)-[a-zA-Z0-9_-]+)\s*\)/g,
     (full, varName) => cssVars[varName] || full
   );
 
@@ -254,10 +254,10 @@ function projectorCompatPlugin(): Plugin {
               }
             }
           );
-          // Enforce strict Chrome 61+ syntax compatibility across all bundled dependencies
-          // (fails the build immediately if any package introduces unsupported syntax like BigInt literals)
+          // Enforce strict ES2015 syntax compatibility across all bundled dependencies
+          // (supports Samsung Tizen 3/4/5 Chrome 47–63 & Android projectors; fails build if BigInt etc. sneak in)
           const downleveled = transformSync(item.code, {
-            target: 'chrome61',
+            target: 'es2015',
             loader: 'js',
             minify: true,
             legalComments: 'none',
@@ -292,7 +292,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        injectRegister: 'script-defer',
+        injectRegister: null,
         includeAssets: [
           'favicon.ico',
           'favicon.svg',
@@ -422,9 +422,9 @@ export default defineConfig(() => {
       },
     },
     build: {
-      // Transpile JS and CSS for Android 7–11 projector WebViews (Chromium 57–87+)
-      target: ['es2015', 'chrome61'],
-      cssTarget: 'chrome61',
+      // Transpile JS and CSS for Samsung Tizen (Chrome 47–63) & Android projector WebViews (Chromium 57–87+)
+      target: ['es2015', 'chrome49'],
+      cssTarget: 'chrome49',
       cssCodeSplit: false,
       cssMinify: false,
       modulePreload: false,

@@ -104,9 +104,11 @@ function reportAnalyticsError(error: unknown, op: OperationType, path: string): 
 }
 
 async function incrementOverviewCounter(field: 'totalVisits' | 'totalMovieViews'): Promise<void> {
-  const ref = doc(db, 'site_stats', 'overview');
+  if (!db) return;
+  const firestore = db;
+  const ref = doc(firestore, 'site_stats', 'overview');
   try {
-    await runTransaction(db, async (tx) => {
+    await runTransaction(firestore, async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists()) {
         tx.set(ref, {
@@ -132,10 +134,12 @@ async function incrementDailyCounter(
   dateKey: string,
   field: 'visits' | 'movieViews'
 ): Promise<void> {
+  if (!db) return;
+  const firestore = db;
   const path = `daily_stats/${dateKey}`;
-  const ref = doc(db, 'daily_stats', dateKey);
+  const ref = doc(firestore, 'daily_stats', dateKey);
   try {
-    await runTransaction(db, async (tx) => {
+    await runTransaction(firestore, async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists()) {
         tx.set(ref, {
@@ -180,6 +184,8 @@ export async function trackMovieView(
   movie: { slug: string; name: string; year?: string | number },
   posterUrl?: string
 ): Promise<void> {
+  if (!db) return;
+  const firestore = db;
   const slug = sanitizeSlug(movie.slug);
   if (!slug) return;
 
@@ -192,8 +198,8 @@ export async function trackMovieView(
   const safeYear = sanitizeYear(movie.year);
   const safePoster = sanitizePosterUrl(posterUrl);
 
-  const movieRef = doc(db, 'movie_stats', slug);
-  const moviePromise = runTransaction(db, async (tx) => {
+  const movieRef = doc(firestore, 'movie_stats', slug);
+  const moviePromise = runTransaction(firestore, async (tx) => {
     const snap = await tx.get(movieRef);
     if (!snap.exists()) {
       tx.set(movieRef, {
@@ -231,6 +237,11 @@ export function subscribeToLiveStats(
   onUpdate: (next: LiveStatsState) => void,
   onError: (msg: string) => void
 ): () => void {
+  if (!db) {
+    onError('Thiết bị không hỗ trợ đồng bộ thống kê.');
+    return () => {};
+  }
+  const firestore = db;
   const todayKey = getDateKey(0);
   const state: LiveStatsState = {
     overview: { totalVisits: 0, totalMovieViews: 0 },
@@ -247,7 +258,7 @@ export function subscribeToLiveStats(
   };
 
   const unsubOverview = onSnapshot(
-    doc(db, 'site_stats', 'overview'),
+    doc(firestore, 'site_stats', 'overview'),
     (snap) => {
       if (snap.exists()) {
         const d = snap.data() as Partial<SiteOverviewData>;
@@ -265,7 +276,7 @@ export function subscribeToLiveStats(
   );
 
   const unsubToday = onSnapshot(
-    doc(db, 'daily_stats', todayKey),
+    doc(firestore, 'daily_stats', todayKey),
     (snap) => {
       if (snap.exists()) {
         const d = snap.data() as Partial<DailyStatData>;
@@ -286,7 +297,7 @@ export function subscribeToLiveStats(
   );
 
   const topQuery = query(
-    collection(db, 'movie_stats'),
+    collection(firestore, 'movie_stats'),
     where('views', '>=', 1),
     orderBy('views', 'desc'),
     limit(8)
@@ -328,11 +339,15 @@ export async function fetchLast7DaysStats(): Promise<DailyStatData[]> {
   for (let i = 6; i >= 0; i--) {
     keys.push(getDateKey(-i));
   }
+  if (!db) {
+    return keys.map((date) => ({ date, visits: 0, movieViews: 0 }));
+  }
+  const firestore = db;
 
   const results = await Promise.all(
     keys.map(async (dateKey) => {
       try {
-        const snap = await getDoc(doc(db, 'daily_stats', dateKey));
+        const snap = await getDoc(doc(firestore, 'daily_stats', dateKey));
         if (snap.exists()) {
           const d = snap.data() as Partial<DailyStatData>;
           return {

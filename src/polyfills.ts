@@ -178,3 +178,157 @@ if (typeof Array.prototype.flatMap !== 'function') {
   };
 }
 
+// Samsung Tizen 3.0 / 4.0 (Chrome 47–56) polyfills
+if (typeof Object.values !== 'function') {
+  Object.values = function valuesPolyfill<T>(obj: { [s: string]: T } | ArrayLike<T>): T[] {
+    const keys = Object.keys(obj);
+    const out: T[] = [];
+    for (let i = 0; i < keys.length; i++) {
+      out.push((obj as Record<string, T>)[keys[i]]);
+    }
+    return out;
+  };
+}
+
+if (typeof Object.entries !== 'function') {
+  Object.entries = function entriesPolyfill<T>(
+    obj: { [s: string]: T } | ArrayLike<T>
+  ): [string, T][] {
+    const keys = Object.keys(obj);
+    const out: [string, T][] = [];
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      out.push([k, (obj as Record<string, T>)[k]]);
+    }
+    return out;
+  };
+}
+
+if (typeof String.prototype.padStart !== 'function') {
+  String.prototype.padStart = function padStartPolyfill(
+    targetLength: number,
+    padString?: string
+  ): string {
+    const str = String(this);
+    const len = targetLength >> 0;
+    if (str.length >= len) return str;
+    let pad = padString === undefined ? ' ' : String(padString);
+    if (!pad) return str;
+    let needed = len - str.length;
+    while (pad.length < needed) pad += pad;
+    return pad.slice(0, needed) + str;
+  };
+}
+
+if (typeof String.prototype.padEnd !== 'function') {
+  String.prototype.padEnd = function padEndPolyfill(
+    targetLength: number,
+    padString?: string
+  ): string {
+    const str = String(this);
+    const len = targetLength >> 0;
+    if (str.length >= len) return str;
+    let pad = padString === undefined ? ' ' : String(padString);
+    if (!pad) return str;
+    let needed = len - str.length;
+    while (pad.length < needed) pad += pad;
+    return str + pad.slice(0, needed);
+  };
+}
+
+if (typeof String.prototype.trimStart !== 'function') {
+  String.prototype.trimStart = function trimStartPolyfill(): string {
+    return String(this).replace(/^\s+/, '');
+  };
+}
+
+if (typeof String.prototype.trimEnd !== 'function') {
+  String.prototype.trimEnd = function trimEndPolyfill(): string {
+    return String(this).replace(/\s+$/, '');
+  };
+}
+
+if (typeof Array.prototype.includes !== 'function') {
+  Array.prototype.includes = function includesPolyfill<T>(
+    this: T[],
+    searchElement: T,
+    fromIndex?: number
+  ): boolean {
+    const len = this.length >>> 0;
+    if (len === 0) return false;
+    let k = Math.max(
+      (fromIndex || 0) >= 0 ? fromIndex || 0 : len - Math.abs(fromIndex || 0),
+      0
+    );
+    while (k < len) {
+      const cur = this[k];
+      if (cur === searchElement || (cur !== cur && searchElement !== searchElement)) {
+        return true;
+      }
+      k++;
+    }
+    return false;
+  };
+}
+
+if (typeof NodeList !== 'undefined' && NodeList.prototype && !NodeList.prototype.forEach) {
+  (NodeList.prototype as unknown as { forEach: typeof Array.prototype.forEach }).forEach =
+    Array.prototype.forEach;
+}
+
+if (typeof window.URLSearchParams === 'undefined') {
+  class SimpleURLSearchParams {
+    private pairs: Array<[string, string]> = [];
+    constructor(init?: string | Record<string, string>) {
+      if (typeof init === 'string') {
+        const clean = init.charAt(0) === '?' ? init.slice(1) : init;
+        if (clean) {
+          const parts = clean.split('&');
+          for (let i = 0; i < parts.length; i++) {
+            const eq = parts[i].indexOf('=');
+            const k = eq >= 0 ? parts[i].slice(0, eq) : parts[i];
+            const v = eq >= 0 ? parts[i].slice(eq + 1) : '';
+            this.pairs.push([
+              decodeURIComponent(k.replace(/\+/g, ' ')),
+              decodeURIComponent(v.replace(/\+/g, ' ')),
+            ]);
+          }
+        }
+      } else if (init && typeof init === 'object') {
+        const keys = Object.keys(init);
+        for (let i = 0; i < keys.length; i++) {
+          this.pairs.push([keys[i], String(init[keys[i]])]);
+        }
+      }
+    }
+    append(name: string, value: string) {
+      this.pairs.push([String(name), String(value)]);
+    }
+    set(name: string, value: string) {
+      const k = String(name);
+      const v = String(value);
+      this.pairs = this.pairs.filter((p) => p[0] !== k);
+      this.pairs.push([k, v]);
+    }
+    get(name: string): string | null {
+      for (let i = 0; i < this.pairs.length; i++) {
+        if (this.pairs[i][0] === name) return this.pairs[i][1];
+      }
+      return null;
+    }
+    has(name: string): boolean {
+      return this.get(name) !== null;
+    }
+    delete(name: string) {
+      this.pairs = this.pairs.filter((p) => p[0] !== name);
+    }
+    toString(): string {
+      return this.pairs
+        .map((p) => `${encodeURIComponent(p[0])}=${encodeURIComponent(p[1])}`)
+        .join('&');
+    }
+  }
+  (window as unknown as { URLSearchParams: unknown }).URLSearchParams = SimpleURLSearchParams;
+}
+
+

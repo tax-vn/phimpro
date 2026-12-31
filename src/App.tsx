@@ -296,16 +296,24 @@ export default function App() {
     settingsOpen,
   ]);
 
+  const scrollToTopSafe = () => {
+    try {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+  };
+
   const goPrevPage = useCallback(() => {
     if (mode === 'favorites' || mode === 'history' || page <= 1) return;
     setPage((p) => Math.max(1, p - 1));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopSafe();
   }, [mode, page]);
 
   const goNextPage = useCallback(() => {
     if (mode === 'favorites' || mode === 'history' || page >= totalPages) return;
     setPage((p) => Math.min(totalPages, p + 1));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopSafe();
   }, [mode, page, totalPages]);
 
   useSpatialNavigation({

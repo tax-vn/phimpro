@@ -1,11 +1,31 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, type Auth } from 'firebase/auth';
+import { doc, getDocFromServer, getFirestore, type Firestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+let appInstance: FirebaseApp | null = null;
+let dbInstance: Firestore | null = null;
+let authInstance: Auth | null = null;
+
+// Guard top-level Firebase initialization so legacy Smart TVs (e.g. Samsung Tizen
+// with restricted IndexedDB/storage) never crash before React mounts.
+try {
+  appInstance = initializeApp(firebaseConfig);
+  dbInstance = getFirestore(appInstance, firebaseConfig.firestoreDatabaseId);
+} catch (err) {
+  console.warn('Firebase Firestore initialization skipped on this device:', err);
+}
+
+try {
+  if (appInstance) {
+    authInstance = getAuth(appInstance);
+  }
+} catch {
+  authInstance = null;
+}
+
+export const db: Firestore | null = dbInstance;
+export const auth: Auth | null = authInstance;
 
 export enum OperationType {
   CREATE = 'create',
@@ -38,7 +58,7 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
-  const user = auth.currentUser;
+  const user = auth ? auth.currentUser : null;
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
@@ -47,12 +67,13 @@ export function handleFirestoreError(
       emailVerified: user ? user.emailVerified : null,
       isAnonymous: user ? user.isAnonymous : null,
       tenantId: user ? user.tenantId : null,
-      providerInfo: user && user.providerData
-        ? user.providerData.map((provider) => ({
-            providerId: provider.providerId,
-            email: provider.email,
-          }))
-        : [],
+      providerInfo:
+        user && user.providerData
+          ? user.providerData.map((provider) => ({
+              providerId: provider.providerId,
+              email: provider.email,
+            }))
+          : [],
     },
     operationType,
     path,
@@ -62,6 +83,7 @@ export function handleFirestoreError(
 }
 
 export async function testConnection(): Promise<void> {
+  if (!db) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {

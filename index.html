@@ -117,18 +117,21 @@
         }
         window.addEventListener('error', function (ev) {
           var text = (ev && ev.message) ? ev.message : 'Lỗi tải script không xác định';
+          if (text === 'Script error.' && (!ev || !ev.filename)) return;
           if (ev && ev.filename) text += ' (' + ev.filename + ':' + (ev.lineno || 0) + ')';
           showBootError(text);
         });
         window.addEventListener('unhandledrejection', function (ev) {
-          var reason = ev && ev.reason ? String(ev.reason) : 'Unhandled promise rejection';
+          if (window.__KKPHIM_MOUNTED__) return;
+          var reason = ev && ev.reason ? String(ev.reason) : '';
+          if (!reason || /serviceworker|indexeddb|firestore|network|fetch/i.test(reason)) return;
           showBootError(reason);
         });
         setTimeout(function () {
           if (!window.__KKPHIM_MOUNTED__ && !shown) {
             showBootError('Quá thời gian khởi chạy ứng dụng (có thể trình duyệt chưa tải xong JS hoặc bộ nhớ đệm cũ).');
           }
-        }, 9000);
+        }, 15000);
 
         // Capture PWA install prompt early before React mounts so 1-click install is never missed
         window.__KK_DEFERRED_PROMPT__ = null;
@@ -147,6 +150,30 @@
             window.dispatchEvent(new CustomEvent('kk-pwa-installed'));
           } catch (_err) {}
         });
+
+        // Register Service Worker safely in pure ES5; unregister & skip on Samsung Tizen / LG WebOS TVs
+        // where legacy Service Worker caches often break reloads or pin outdated bundles
+        if ('serviceWorker' in navigator) {
+          var ua = navigator.userAgent || '';
+          var isLegacySmartTv = /Tizen|SMART-TV|SmartTV|Web0S|NetCast/i.test(ua);
+          if (isLegacySmartTv) {
+            try {
+              if (navigator.serviceWorker.getRegistrations) {
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  for (var i = 0; i < regs.length; i++) {
+                    regs[i].unregister();
+                  }
+                }).catch(function () {});
+              }
+            } catch (_unregErr) {}
+          } else {
+            window.addEventListener('load', function () {
+              try {
+                navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+              } catch (_swErr) {}
+            });
+          }
+        }
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
