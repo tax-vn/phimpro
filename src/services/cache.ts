@@ -61,8 +61,8 @@ class TwoTierCache {
       };
 
       // Samsung Tizen TV browsers can silently stall indexedDB.open() forever;
-      // fall back to fast in-memory RAM cache if disk DB doesn't open within 1s.
-      const timer = setTimeout(() => finish(null, true), 1000);
+      // fall back to fast in-memory RAM cache if disk DB doesn't open within 400ms.
+      const timer = setTimeout(() => finish(null, true), 400);
 
       try {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -134,7 +134,7 @@ class TwoTierCache {
         clearTimeout(timer);
         resolve(val);
       };
-      const timer = setTimeout(() => done(null), 1000);
+      const timer = setTimeout(() => done(null), 400);
 
       try {
         const tx = db.transaction(STORE_NAME, 'readonly');

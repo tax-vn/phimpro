@@ -26,8 +26,6 @@ export interface BufferProfileConfig {
 
 export type MaxResolutionId = 'max' | 'auto' | '1080p' | '720p';
 
-export type FestiveThemeMode = 'auto' | 'noel' | 'newyear2027' | 'off';
-
 export interface TVSettings {
   bufferProfile: BufferProfileId;
   maxResolution: MaxResolutionId;
@@ -36,7 +34,6 @@ export interface TVSettings {
   autoFullscreen: boolean;
   autoNext: boolean;
   showRemoteHints: boolean;
-  festiveMode: FestiveThemeMode;
 }
 
 export interface NamedSlug {

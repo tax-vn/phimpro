@@ -10,7 +10,7 @@ import {
   serverTimestamp,
   where,
 } from 'firebase/firestore';
-import { OperationType, db, handleFirestoreError } from './firebase';
+import { OperationType, getDb, handleFirestoreError } from './firebase';
 
 export interface SiteOverviewData {
   totalVisits: number;
@@ -104,8 +104,8 @@ function reportAnalyticsError(error: unknown, op: OperationType, path: string): 
 }
 
 async function incrementOverviewCounter(field: 'totalVisits' | 'totalMovieViews'): Promise<void> {
-  if (!db) return;
-  const firestore = db;
+  const firestore = getDb();
+  if (!firestore) return;
   const ref = doc(firestore, 'site_stats', 'overview');
   try {
     await runTransaction(firestore, async (tx) => {
@@ -134,8 +134,8 @@ async function incrementDailyCounter(
   dateKey: string,
   field: 'visits' | 'movieViews'
 ): Promise<void> {
-  if (!db) return;
-  const firestore = db;
+  const firestore = getDb();
+  if (!firestore) return;
   const path = `daily_stats/${dateKey}`;
   const ref = doc(firestore, 'daily_stats', dateKey);
   try {
@@ -184,8 +184,8 @@ export async function trackMovieView(
   movie: { slug: string; name: string; year?: string | number },
   posterUrl?: string
 ): Promise<void> {
-  if (!db) return;
-  const firestore = db;
+  const firestore = getDb();
+  if (!firestore) return;
   const slug = sanitizeSlug(movie.slug);
   if (!slug) return;
 
@@ -237,11 +237,11 @@ export function subscribeToLiveStats(
   onUpdate: (next: LiveStatsState) => void,
   onError: (msg: string) => void
 ): () => void {
-  if (!db) {
+  const firestore = getDb();
+  if (!firestore) {
     onError('Thiết bị không hỗ trợ đồng bộ thống kê.');
     return () => {};
   }
-  const firestore = db;
   const todayKey = getDateKey(0);
   const state: LiveStatsState = {
     overview: { totalVisits: 0, totalMovieViews: 0 },
@@ -339,10 +339,10 @@ export async function fetchLast7DaysStats(): Promise<DailyStatData[]> {
   for (let i = 6; i >= 0; i--) {
     keys.push(getDateKey(-i));
   }
-  if (!db) {
+  const firestore = getDb();
+  if (!firestore) {
     return keys.map((date) => ({ date, visits: 0, movieViews: 0 }));
   }
-  const firestore = db;
 
   const results = await Promise.all(
     keys.map(async (dateKey) => {

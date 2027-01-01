@@ -4,17 +4,24 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 let appInstance: FirebaseApp | null = null;
 let dbInstance: Firestore | null = null;
+let initAttempted = false;
 
-// Guard top-level Firebase initialization so legacy Smart TVs (e.g. Samsung Tizen
-// with restricted IndexedDB/storage) never crash before React mounts.
-try {
-  appInstance = initializeApp(firebaseConfig);
-  dbInstance = getFirestore(appInstance, firebaseConfig.firestoreDatabaseId);
-} catch (err) {
-  console.warn('Firebase Firestore initialization skipped on this device:', err);
+/**
+ * Lazily initializes Firebase Firestore on first background analytics call so
+ * Smart TVs & projectors execute zero Firebase work during initial page boot.
+ */
+export function getDb(): Firestore | null {
+  if (initAttempted) return dbInstance;
+  initAttempted = true;
+  try {
+    appInstance = initializeApp(firebaseConfig);
+    dbInstance = getFirestore(appInstance, firebaseConfig.firestoreDatabaseId);
+  } catch (err) {
+    console.warn('Firebase Firestore initialization skipped on this device:', err);
+    dbInstance = null;
+  }
+  return dbInstance;
 }
-
-export const db: Firestore | null = dbInstance;
 
 export enum OperationType {
   CREATE = 'create',
@@ -65,9 +72,10 @@ export function handleFirestoreError(
 }
 
 export async function testConnection(): Promise<void> {
-  if (!db) return;
+  const firestore = getDb();
+  if (!firestore) return;
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDocFromServer(doc(firestore, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.error('Please check your Firebase configuration.');
@@ -75,9 +83,9 @@ export async function testConnection(): Promise<void> {
   }
 }
 
-// Defer connectivity probe so it never competes with initial movie list loading on Smart TVs
+// Defer connectivity probe well after initial movie list renders
 if (typeof window !== 'undefined') {
   window.setTimeout(() => {
     void testConnection();
-  }, 6000);
+  }, 8000);
 }
