@@ -266,6 +266,39 @@ function projectorCompatPlugin(): Plugin {
         }
       }
     },
+    closeBundle() {
+      // Write a pure-ES5 self-destructing sw.js so even legacy Samsung Tizen TV browsers
+      // automatically evict any old cached Service Worker + CacheStorage and reload cleanly.
+      const distSwPath = path.resolve(__dirname, 'dist', 'sw.js');
+      if (fs.existsSync(path.resolve(__dirname, 'dist'))) {
+        const es5KillSwitchSw = [
+          'self.addEventListener("install", function () {',
+          '  self.skipWaiting();',
+          '});',
+          'self.addEventListener("activate", function (event) {',
+          '  event.waitUntil(',
+          '    (typeof caches !== "undefined" ? caches.keys().then(function (keys) {',
+          '      return Promise.all(keys.map(function (k) { return caches.delete(k); }));',
+          '    }) : Promise.resolve())',
+          '      .then(function () { return self.registration.unregister(); })',
+          '      .then(function () {',
+          '        if (self.clients && self.clients.matchAll) {',
+          '          return self.clients.matchAll({ type: "window" }).then(function (list) {',
+          '            for (var i = 0; i < list.length; i++) {',
+          '              if (list[i] && list[i].navigate) {',
+          '                try { list[i].navigate(list[i].url); } catch (_e) {}',
+          '              }',
+          '            }',
+          '          });',
+          '        }',
+          '      })',
+          '  );',
+          '});',
+          '',
+        ].join('\n');
+        fs.writeFileSync(distSwPath, es5KillSwitchSw, 'utf8');
+      }
+    },
     transformIndexHtml(html) {
       return html
         .replace(
@@ -291,6 +324,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
+        selfDestroying: true,
         registerType: 'autoUpdate',
         injectRegister: null,
         includeAssets: [
